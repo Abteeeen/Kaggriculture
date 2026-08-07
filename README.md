@@ -84,10 +84,17 @@ tests/               contract tests + engine-parity tests
 ## Submitting
 
 ```bash
-tar -czf submission.tar.gz main.py farmbot/
+python tools/build_submission.py     # builds, checks the size limit, and plays a
+                                     # real game from a clean extract before you ship
 kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1"
 kaggle competitions submissions kaggriculture
 ```
+
+Build via the script rather than a bare `tar`: it excludes `__pycache__`, asserts
+`main.py` is at the archive root, and — most importantly — extracts the archive to a
+scratch directory and plays a full game from there. That last step is the only thing
+that catches the loader failure described below, which otherwise looks like a bad
+strategy rather than a crash.
 
 > **Two things about Kaggle's agent loader that will silently cost you a submission.**
 > It `exec`s your file against an empty globals dict, so **`__file__` is not defined** —
