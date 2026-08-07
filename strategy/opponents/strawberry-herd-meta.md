@@ -2,27 +2,30 @@
 
 The solved top-ladder build: ~42 strawberry tiles plus 8 cows and 6 sheep on 75 tiles, melons for the early bankroll, wheat late. Scores $120k+.
 
-**Sightings:** 2 — Azelearn, Wufang Hong
+**Sightings:** 4 — Azelearn, Shaun Andrade, Wufang Hong, xfhdh1
 
-**Scores seen:** $125,873 high / $121,262 low / $123,568 mean
+**Scores seen:** $125,873 high / $80,115 low / $102,262 mean
+
+**Our record vs this archetype: 1W-1L**
 
 
 ## What they build
 
 | metric | value (median across sightings) |
 |---|---|
-| peak hands | 14 |
-| total hires | 260 |
-| land purchases | 2 (days [7, 11]) |
-| movement % of actions | 43.6% |
-| PASS % of actions | 15.8% |
+| peak hands | 13 |
+| total hires | 268 |
+| land purchases | 2 (days [7, 10, 11]) |
+| movement % of actions | 48.6% |
+| PASS % of actions | 13.9% |
 
 **Peak tile composition (median):**
 
 | asset | tiles |
 |---|---:|
-| WHEAT | 38 |
-| STRAWBERRY | 42 |
+| WHEAT | 25 |
+| CARROT | 3 |
+| STRAWBERRY | 41 |
 | MELON | 12 |
 | COW | 8 |
 | SHEEP | 6 |
@@ -35,9 +38,10 @@ The solved top-ladder build: ~42 strawberry tiles plus 8 cows and 6 sheep on 75 
 | product | units | ~revenue |
 |---|---:|---:|
 | WHEAT | 208 | $9,154 |
-| STRAWBERRY | 188 | $22,601 |
-| MELON | 48 | $1,800 |
-| MILK | 150 | $24,972 |
+| CARROT | 6 | $230 |
+| STRAWBERRY | 163 | $22,601 |
+| MELON | 58 | $7,192 |
+| MILK | 193 | $36,090 |
 | WOOL | 72 | $15,740 |
 | FERTILIZER | 188 | $10,890 |
 
@@ -47,26 +51,28 @@ The solved top-ladder build: ~42 strawberry tiles plus 8 cows and 6 sheep on 75 
 |---|---:|---:|---|
 | 90666168 | $121,262 | — | (not our game) |
 | 90666168 | $125,873 | — | (not our game) |
+| 90690614 | $80,115 | $46,468 | LOSS |
+| 90696951 | $81,796 | $148,500 | **WIN** |
 
 <!-- NOTES: hand-written below this line, preserved across runs -->
+
 ## How to beat it
 
-We have not played this archetype yet — it is the top of the ladder (ranks 1 and 9,
-$121-126k). Both sightings run a near-identical season, which is itself the weakness:
-per the competition research, the strongest public agent of this family is an
-**open-loop hardcoded 719-step route**. It does not react to us.
+1W-1L. The top-ladder build: STRAWBERRY 42, COW 8, SHEEP 6, MELON 12, WHEAT 7 on
+75 tiles, $121-126k. Per the competition research the strongest public member of
+this family is an **open-loop hardcoded 719-step route** — it does not react to us
+at all, which is its one exploitable property.
 
-Levers, in order of promise:
-
-1. **Front-run their sell schedule.** Their strawberry yields land on days 22, 24, 26
-   and 28 (planted day 12, `first_yield_day` 10, interval 2). Their milk ticks every
-   2 days from ~day 10. A fixed route sells on a fixed cadence, so we can be one turn
-   ahead of every one of their premium sales and take the better half of the curve.
-2. **Contest the lane they under-serve.** They sell almost no melon after the opening
-   and no eggs at all.
-3. **Do not race them on their own build.** Copying it makes us the slower copy: they
-   reach the shape by day 12 and we do not.
+1. **Front-run a fixed schedule.** Their strawberry yields land on days 22, 24, 26
+   and 28 (planted day 12, `first_yield_day` 10, interval 2); their milk ticks
+   every two days from ~day 10. A fixed route sells on a fixed cadence, so being
+   one turn ahead of each premium sale takes the better half of every curve.
+2. **Do not race them on their own build** — they reach the shape by day 12 and a
+   copy that arrives later is strictly worse.
+3. They never buy the fourth quadrant and never raise a goose; those lanes are
+   free but low-value.
 
 ## Why we lost / won
 
-No games against this archetype yet. Re-run `tools/scout.py` once we meet one.
+Our own v22-family submissions belong to this archetype, which is why the record
+here includes a win. farmbot never beat it.

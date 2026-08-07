@@ -1,173 +1,222 @@
 # Loss post-mortems
 
-One entry per loss. Cause, fix, and how to beat that opponent next time.
-Ladder record so far: **v1 1W–3L, v2 1W–1L**.
+Every ladder game we have played, dissected. Refresh with:
 
-Scores below are ours vs theirs, taken from the downloaded replay.
+```bash
+python tools/scout.py --dir replays          # archetype dossiers
+python tools/analyze_replay.py replays/episode-<ID>-replay.json   # one game
+```
+
+## Record across 28 games: 15W – 11L – 2 tie
+
+| archetype | our record | their best |
+|---|---|---:|
+| [`livestock-heavy`](opponents/livestock-heavy.md) | **1W–5L** | $109,526 |
+| [`melon-monoculture`](opponents/melon-monoculture.md) | **3W–4L** | $61,747 |
+| [`mixed-generalist`](opponents/mixed-generalist.md) | 6W–1L | $96,856 |
+| [`smallholder`](opponents/smallholder.md) | 4W–0L | $15,690 |
+| [`strawberry-herd-meta`](opponents/strawberry-herd-meta.md) | 1W–1L | $125,873 |
+
+The two "ties" are episodes 90695608 and 90696417 — our own v22 and hybrid
+submissions drawn against each other, both scoring exactly $102,145 and $102,143.
+Not real games.
+
+## The finding that matters most
+
+**Every single loss belongs to farmbot (submissions v1 and v2).** The v22-family
+submissions have not lost a real game:
+
+| agent | record | score range |
+|---|---|---|
+| claude-v1 (farmbot) | 4W–6L | $23,708 – $52,940 |
+| claude-v2 (farmbot, meta mix) | 5W–5L | $46,468 – $72,851 |
+| v22 verbatim + hybrid | **3W–0L** (+2 self-ties) | **$148,500 – $196,556** |
+
+So the per-loss analysis below is really an autopsy of farmbot. It is still worth
+having — the archetypes it lost to are the same ones the v22 family will meet, and
+knowing their shape is what lets us counter them deliberately rather than by luck.
 
 ---
 
-## The single biggest error across every loss
+# Archetype 1 — `livestock-heavy` · 1W–5L · our worst matchup
 
-**We modelled market saturation as if the market were a static pool we sell into.**
-That model says milk dies after 39 units and strawberry after 32. The replays say
-otherwise, repeatedly:
+**This is the archetype that beats us.** Five of our eleven real losses.
 
-| opponent | product | units sold | realised $/unit | base |
+## What they do
+
+| | |
+|---|---|
+| Peak herd | **COW 8 + SHEEP 10 = 18 head** |
+| Crops | MELON 16, WHEAT 12, STRAWBERRY 5 |
+| Land | 2 quadrants, bought days 7–17 |
+| Labour | 10 hands peak, 228 hires |
+| Efficiency | 54.6% movement, 8.5% PASS |
+
+Season sales (median):
+
+| product | units | revenue | $/unit | base |
+|---|---:|---:|---:|---:|
+| **WOOL** | 180 | **$36,890** | **$205** | $200 |
+| **MILK** | 144 | **$27,746** | **$193** | $160 |
+| FERTILIZER | 246 | $14,739 | $60 | $100 |
+| MELON | 102 | $20,626 | $202 | $250 |
+| WHEAT | 146 | $7,160 | $49 | $25 |
+
+**~$79,000 of a ~$100,000 score comes from livestock**, and the fertilizer is a
+free by-product — 18 animals drop one each per day whether or not you feed them.
+
+Note wool and milk both realise **above base price**. This is the static-market
+error again: our model said wool dies after 42 units and milk after 39. They sell
+180 and 144, and the price *rises*, because three shops plus the town centre drain
+~26 milk and ~20 wool a day.
+
+## Why we lost
+
+We ran 4 cows against their 18 head. Our herd cap
+(`wheat_tiles × 0.8 + HERD_SLACK`) was sized off home-grown wheat, but they simply
+**buy** their feed — v22 buys 980 wheat across a season. Our cap made the single
+most profitable asset class structurally unreachable.
+
+## How to tackle it
+
+1. **Do not fight them for milk.** Milk absorbs ~500 units a season across both
+   players. If we both field big herds we split it. Sheep is the better contest:
+   wool realised $205/unit for them and only one shop (Yarn Store, 2×) plus the
+   town centre demands it, so it is thinner and rewards being first.
+2. **Take strawberry — they concede it entirely.** 5 tiles, 9 units sold all
+   season. Against this archetype, 40+ strawberry tiles are uncontested, and
+   strawberry realised $260/unit for the mixed-generalists.
+3. **Contest fertilizer early.** They sell 246 units and it is the one market the
+   town never drains, so a glut is permanent. Selling ours before day 20 takes the
+   top of a curve they will flatten.
+4. **Grow wheat, do not buy it.** They drain the wheat market buying ~500 units of
+   feed, pushing it from $25 toward $55. Our own wheat tiles get more valuable in
+   exactly this matchup.
+
+---
+
+# Archetype 2 — `melon-monoculture` · 3W–4L
+
+## What they do
+
+| | |
+|---|---|
+| Crops | **MELON 21**, WHEAT 17, CARROT 3 |
+| Livestock | almost none |
+| Land | often **zero or one** purchase |
+| Labour | 8 hands peak |
+| Efficiency | 45.2% movement, **24.2% PASS** |
+
+Sales: **174 melons for $26,732** ($154/unit), then wheat once melons expire.
+
+## Why we lost
+
+Execution, not strategy — their ceiling is only ~$40–62k. We lost with 9 melon
+tiles against their 21, land bought on days 12–14 instead of 7–11, 400 actions
+(10.9%) burned on `PICKUP`, and 22 tiles left to weed.
+
+## How to tackle it
+
+1. **Melon is the contested resource and melon uses an `sq` glut curve** — the
+   steepest in the game. Both farms harvest around days 10–12, so **whoever sells
+   first takes the valuable part of the curve and leaves the other at the floor.**
+   This is the single sharpest timing lever in the game. Sell melons a turn ahead.
+2. **They idle a quarter of their actions and cap at 25–50 tiles.** Filling 75
+   tiles wins on volume alone.
+3. **Livestock is completely uncontested** — take milk, wool and fertilizer free.
+
+---
+
+# Archetype 3 — `mixed-generalist` · 6W–1L
+
+Strawberry-first (up to 49 tiles, 208 units for $54,068) with a thin herd (4 cows)
+and ~33% `PASS`. We beat these comfortably. The one loss (Harsha Vardhan, $96,856
+vs our $72,851) came from failing to hold the full board.
+
+**Counter:** out-plant rather than out-hire — they waste a third of their budget.
+Their weak spot is livestock; strawberry is contested here, so sell earlier than
+against a livestock or melon opponent.
+
+---
+
+# Archetype 4 — `strawberry-herd-meta` · 1W–1L
+
+The top-ladder build (STRAWBERRY 42, COW 8, SHEEP 6, MELON 12, WHEAT 7 on 75
+tiles, $121–126k). Per the competition research the strongest public member of
+this family is an **open-loop hardcoded 719-step route** — it does not react to us.
+
+**Counter:** front-run a fixed schedule. Their strawberry yields land on days 22,
+24, 26 and 28; their milk ticks every two days from ~day 10. A route sells on a
+fixed cadence, so being one turn ahead of each premium sale takes the better half
+of every curve.
+
+---
+
+# Archetype 5 — `smallholder` · 4W–0L
+
+Never leaves the starting quadrant, caps around $7–15k. A loss here is a bug
+report, not a strategy problem.
+
+---
+
+# Cross-cutting causes
+
+## 1. The static-market model (the root of nearly every loss)
+
+Modelling the market as a fixed pool says milk dies after 39 units, wool after 42,
+strawberry after 32. Measured from replays:
+
+| opponent | product | units | realised $/unit | base |
 |---|---|---:|---:|---:|
-| vkhydras | MILK | 297 | **$245** | $160 |
-| mixed-generalist | STRAWBERRY | 208 | **$260** | $120 |
-| Wufang Hong | MILK | 213 | $172 | $160 |
-| Wufang Hong | STRAWBERRY | 292 | $135 | $120 |
-| OpenBuilder | MELON | 193 | $150 | $250 |
+| livestock-heavy | WOOL | 180 | $205 | $200 |
+| livestock-heavy | MILK | 144 | $193 | $160 |
+| vkhydras | MILK | 297 | $245 | $160 |
+| mixed-generalist | STRAWBERRY | 208 | $260 | $120 |
+| melon-monoculture | MELON | 174 | $154 | $250 |
 
-Every one of these is at or **above** base price at volumes our model says would be at
-the $1 floor. The reason is town demand: once shops unlock they drain 18–24 units/day of
-the premium goods, so the pool refills faster than we sell into it. Prices *rise* all
-season for milk, wool and strawberry.
+Town demand refills the pool faster than either side drains it, so premium prices
+**rise** all season. This one error made our farm too small in every dimension at
+once. **Do not use `tools/analyze.py`'s numbers for any design decision.**
 
-Consequence: we planted 2 strawberry tiles where the meta plants 42, and ran 4 cows
-where a $99k opponent ran 18. **Almost every loss traces back to this one modelling
-error making our farm too small and too timid.**
+## 2. The farm does not fill
 
----
+farmbot reaches ~42 planted tiles around day 18 and decays to **52 of 75 tiles
+empty or weeded**. The meta holds all 75 working from day 12 to 21.
 
-## Loss 1 — vkhydras (livestock-heavy) · $37,325 vs **$99,899** · v1
+Ruled out by measurement:
+- **Hiring** — sweeping it upward makes things worse.
+- **Movement** — we spend ~50% walking; the leaders spend 43.8% *plus* 15.7%
+  idling and score three times more.
 
-The most instructive loss. They out-earned us 2.7×.
+Confirmed contributor, now fixed: **the atomic-PLANT bug**. `jobs.py` emitted a
+PLANT job per target tile whenever a single seed existed. The engine validates
+PLANT atomically per crop, so if more units requested a crop than we held seeds
+for, it dropped *every* one of those requests. Whole turns of planting became
+`PASS`. Seeds are now reserved during enumeration.
 
-**What they did:** 18 cows. Sold 297 milk for **$72,844** — 73% of their score from one
-product. Plus 320 fertilizer ($16k, a free by-product of the herd), 108 melon ($23k).
-Bought land on days 11 and 17. Only 8 hands.
+## 3. Herd sized to home-grown wheat only
 
-**Why we lost:** we ran 4 cows against their 18, and our herd cap
-(`wheat_tiles × 0.8 + slack`) was sized for a farm a third that big. We also finished the
-game with 22 weeds — a third of the farm idle.
+Fixed cap made the most profitable assets unreachable. Every strong opponent buys
+feed: v22 purchases 980 wheat a season, livestock-heavy ~500.
 
-**Fix:**
-- Raise the cow target substantially. Milk is the single most valuable product in the
-  game and 18 head is demonstrably feedable.
-- Their 18 cows need ~500 wheat over the season; they bought it. Our herd cap must
-  account for *purchased* feed, not just home-grown.
-- Fix the weeds — see the shared "farm does not fill" issue below.
+## 4. Hire pricing double-counted
 
-**How to beat them:** they sell almost no strawberry (18 units all season). Milk is the
-contested resource — if both of us run big herds we split a pool that only absorbs
-~500 units. Take the strawberry lane they ignore, keep a cow herd big enough to claim
-half the milk demand, and we out-earn them without a head-to-head milk war.
+`plan_hires` priced the next hire at `hires_today + len(hands) + n`; `hires_today`
+already counts standing hands. A four-hand state modelled $322 for hires that
+really cost $47. Fixed.
 
 ---
 
-## Loss 2 — OpenBuilder (melon-monoculture) · $34,348 vs **$40,059** · v1
+# What to build next
 
-**What they did:** 16–20 melon tiles all game, **never bought land**, 1 cow, 1–2 geese.
-Sold 193 melons for ~$29,016 — 72% of their score. Converted melon→wheat from day 21.
-Only 6 hands, and **25.9% of their actions were `PASS`** — a deeply idle agent.
+Ranked by evidence:
 
-**Why we lost:** we had 9 melon tiles to their 19, bought land late (days 12 and 14 vs
-the meta's 7 and 11), and burned **400 actions (10.9%) on `PICKUP`** ferrying wheat.
-Then let 22 tiles go to weed.
-
-**Fix:** more melon tiles early; earlier land; batch the wheat pickups instead of
-re-fetching every trip.
-
-**How to beat them:** their ceiling is ~$40k and they idle a quarter of their actions.
-v2 already scores $65k locally. This is a beatable archetype — we lost it on execution,
-not strategy. One real lever: melon harvests land ~day 10–12 for both of us, so selling
-our melons a turn or two ahead of theirs takes the better half of the price curve.
-
----
-
-## Loss 3 — Non-veg plants (melon-monoculture) · $23,708 vs **$37,598** · v1
-
-Same archetype as Loss 2, same cause: too few melons, farm not filled. See above.
-
-Recorded here to show the pattern repeating — **two losses to the same archetype from
-the same root cause** is what promoted "fill the farm" to the top of the fix list.
-
----
-
-## Loss 4 — Harsha Vardhan (mixed-generalist) · $72,851 vs **$96,856** · v2
-
-First loss with the new build, and much closer — v2 scored double what v1 managed.
-
-**What they did:** 49 strawberry tiles (208 sold for **$54,068**), 31 wheat, 12 carrot,
-4 cows. 12 hands, 274 hires. Notably **32.9% `PASS`** — they waste a third of their
-actions and still beat us.
-
-**Why we lost:** we reach 42 strawberry only briefly and never hold the full 75-tile
-board. They sustain ~49.
-
-**Fix:** the "farm does not fill" issue below.
-
-**How to beat them:** they run one-third of their action budget idle, so we do not need
-to out-hire them — we need to out-*plant* them. Their weak spot is livestock (4 cows);
-combining their strawberry count with vkhydras' cow count should beat both.
-
----
-
-## The shared root cause: the farm does not fill
-
-Present in every loss. Our current build reaches ~42 planted tiles around day 18 and then
-decays, finishing with **52 of 75 tiles empty or weeded**. The meta holds all 75 working
-from day 12 to day 21.
-
-Confirmed *not* the cause:
-- **Hiring.** Sweeping `JOB_ACTION_COST` and `HIRE_BUDGET_FRAC` upward makes it worse;
-  current settings already win 10/10 against the dumper.
-- **Movement efficiency.** We spend ~50% of actions walking, but the leaders spend 43.8%
-  *plus* 15.7% idling and score twice as much. Action efficiency is not the gap.
-
-Still to check, in order:
-1. Is it cash — are we unable to afford seed for the tiles we own at the moment we own
-   them?
-2. Is it planting throughput — do we have the actions but never issue the `PLANT`?
-3. Is it the tile allocator giving up, e.g. targets zeroed by a planting deadline while
-   tiles sit empty?
-
-`tools/inspect_game.py --seed 7` prints the day-by-day composition; diff it against
-`strategy/opponents/strawberry-herd-meta.md` and the first day the curves diverge is the
-answer.
-
----
-
-## Wins, for contrast
-
-- **Julieta Rubis (smallholder)** · $28,854 vs $7,445 · v1 — never expanded, low ceiling.
-- **Harshini Reddy (mixed-generalist)** · $64,961 vs $49,328 · v2 — the new build
-  comfortably clears a mid-ladder generalist.
-
----
-
-## Benchmark against the Codex-extracted agents — farmbot is outclassed
-
-Run after `research/codex_findings/` landed. 10 seeded games each, alternating seats,
-`kaggle-environments` as installed in this workspace:
-
-| opponent | our win rate | our mean | their mean |
-|---|---|---:|---:|
-| `agents/v22_price_impact.py` | **0/10** | $43,674 | **$176,153** |
-| `agents/structured_economic_policy.py` | **0/10** | $48,301 | **$149,882** |
-
-This settles the question of what to build on. **farmbot is not the right base.** Both
-extracted agents score three to four times more and beat it in every single game.
-
-It also invalidates our modelled ceiling. `tools/analyze.py` computes an optimum of
-~$97k; v22 averages $176k and never drops below $147k. The model is not slightly
-conservative, it is structurally wrong — the same static-market error documented above,
-compounded. **Do not use `tools/analyze.py` numbers to justify a design decision.**
-Benchmark against these two agents instead.
-
-Note our own score *falls* against them ($44-48k here versus $65k against the dumper).
-They are not merely out-earning us, they are taking market depth we were relying on.
-
-### What this changes
-
-1. **Base the next agent on v22 or the structured policy**, not on farmbot.
-2. farmbot keeps its value as *tooling*: the arena, `scout.py`, the replay analysis, the
-   engine-parity tests and the verified submission builder are all base-agnostic.
-3. The strategy notes in this folder still hold — they came from replays, not from the
-   broken model.
-4. Re-run this benchmark after any engine change (see
-   `research/codex_findings/ENGINE_CHANGE.md`); v22 is frozen against an older market
-   schema and is explicitly brittle.
+1. **Field a real herd — 16–18 head, feed bought not grown.** The single clearest
+   difference between us and the archetype that beats us 5–1.
+2. **Sell premium goods first, every turn.** Melon and wool have the steepest glut
+   curves; against melon-monoculture and livestock-heavy, selling one turn earlier
+   is worth more than any production change.
+3. **Fill and hold 75 tiles.** Diff `tools/inspect_game.py --seed 7` against
+   `opponents/strawberry-herd-meta.md`; the first day the curves separate is the bug.
+4. **Take the lane each archetype concedes** — strawberry against livestock-heavy,
+   livestock against melon-monoculture.
