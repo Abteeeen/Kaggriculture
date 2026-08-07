@@ -126,3 +126,9 @@ python tools/sweep.py --games 8 HERD_SLACK=3,6,10 JOB_ACTION_COST=1.9,2.8
 
 Prefer settings with a high *minimum*, not just a high mean. The leaderboard plays many
 games and one collapse costs more rating than one blowout wins.
+
+One caveat: `baselines/dumper.py` deliberately reuses `farmbot.planner`, so a
+`FARMBOT_*` override changes *both* sides of a sweep run against it. That is fine for
+market/reserve knobs the dumper does not use, but for labour, land and herd settings it
+makes the comparison meaningless — sweep those against `starter`, or against a frozen
+copy of the agent.

@@ -61,6 +61,11 @@ def main():
 
     combos = list(itertools.product(*value_lists))
     print(f"{len(combos)} settings x {args.games} games vs {args.opp}\n")
+    if "dumper" in args.opp:
+        print("WARNING: baselines/dumper.py imports farmbot.planner, so FARMBOT_* env\n"
+              "vars change BOTH agents. Results are only trustworthy for knobs the\n"
+              "dumper does not reach (market/reserve settings). For labour, land and\n"
+              "herd knobs, sweep against 'starter' or a frozen copy of the agent.\n")
     header = "".join(f"{n[:14]:>16}" for n in names)
     print(header + f"{'mean':>12}{'median':>12}{'min':>12}{'wins':>8}")
     print("-" * (len(header) + 44))
