@@ -99,7 +99,14 @@ def enumerate_jobs(farm, private, day, step, plan, board_size=10):
                 if want is None:
                     continue
                 if want in CROPS:
+                    # Reserve the seed as the job is emitted. The engine validates
+                    # PLANT atomically per crop: if more units request a crop this
+                    # turn than we hold seeds for, it drops *every* one of those
+                    # requests, not just the surplus. Emitting a job per target
+                    # tile whenever a single seed exists therefore converts whole
+                    # turns of planting into PASS.
                     if seeds.get(want, 0) > 0:
+                        seeds[want] -= 1
                         add(x, y, "PLANT", V_PLANT + MARKET_PARAMS[want]["base"] * 0.3,
                             "plant", [want])
                 elif want in ("COOP", "PASTURE"):

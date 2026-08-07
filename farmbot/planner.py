@@ -226,7 +226,10 @@ def plan_hires(farm, jobs, hour, turns_per_day=24, max_hands=None, budget_frac=N
     n, spent = 0, 0
     from .constants import hire_cost
     while n < want_hands:
-        c = hire_cost(farm.get("hires_today", 0) + have + n)
+        # `hires_today` already counts the hands standing on the farm, so adding
+        # len(hands) again priced the next hire off a doubled index. In a
+        # four-hand state that turned a real $47 into a modelled $322.
+        c = hire_cost(farm.get("hires_today", 0) + n)
         if spent + c > budget:
             break
         spent += c
