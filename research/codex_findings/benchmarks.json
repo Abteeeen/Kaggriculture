@@ -1,0 +1,35 @@
+{
+  "protocol": {
+    "claude_commit": "c6cc229ac525f64dcc1d1a6e675b9795fe8e3f2f",
+    "python": "3.11",
+    "games_per_matchup": 20,
+    "seeds": {"start": 1000, "end": 1019},
+    "seat_protocol": "alternating, not paired",
+    "episode_steps": 720,
+    "jobs": 4
+  },
+  "engines": {
+    "current": "kaggle-environments==1.32.5",
+    "proposed": {
+      "repository": "Kaggle/kaggle-environments",
+      "branch": "kaggriculture-town-rebalance",
+      "commit": "dd71c18"
+    }
+  },
+  "results": [
+    {"engine": "current", "agent_a": "farmbot", "agent_b": "starter", "wins_a": 20, "mean_a": 45397, "mean_b": 3500, "minimum_a": 35901},
+    {"engine": "current", "agent_a": "farmbot", "agent_b": "dumper", "wins_a": 6, "mean_a": 38237, "mean_b": 40198, "minimum_a": 29121},
+    {"engine": "current", "agent_a": "farmbot", "agent_b": "v22", "wins_a": 0, "mean_a": 30255, "mean_b": 185902, "minimum_a": 22853},
+    {"engine": "current", "agent_a": "farmbot", "agent_b": "structured", "wins_a": 0, "mean_a": 29744, "mean_b": 154714, "minimum_a": 17173},
+    {"engine": "current", "agent_a": "structured", "agent_b": "starter", "wins_a": 20, "mean_a": 162166, "mean_b": 3496, "minimum_a": 154090},
+    {"engine": "current", "agent_a": "structured", "agent_b": "v22", "wins_a": 0, "mean_a": 108883, "mean_b": 135480, "minimum_a": 75907},
+    {"engine": "current", "agent_a": "v22", "agent_b": "starter", "wins_a": 20, "mean_a": 201005, "mean_b": 3500, "minimum_a": 185611},
+    {"engine": "current", "candidate_commit": "28fc682", "agent_a": "farmbot", "agent_b": "v22", "wins_a": 0, "mean_a": 42744, "mean_b": 173568, "minimum_a": 19687},
+    {"engine": "current", "candidate_commit": "28fc682", "agent_a": "farmbot", "agent_b": "structured", "wins_a": 0, "mean_a": 47763, "mean_b": 151552, "minimum_a": 36938},
+    {"engine": "current", "candidate_commit": "28fc682", "agent_a": "farmbot", "agent_b": "dumper", "wins_a": 19, "mean_a": 64992, "mean_b": 50642, "minimum_a": 43864},
+    {"engine": "proposed", "agent_a": "farmbot", "agent_b": "starter", "wins_a": 20, "mean_a": 35272, "mean_b": 3495, "minimum_a": 26645},
+    {"engine": "proposed", "agent_a": "farmbot", "agent_b": "dumper", "wins_a": 13, "mean_a": 35608, "mean_b": 31223, "minimum_a": 24096},
+    {"engine": "proposed", "agent_a": "structured", "agent_b": "v22", "wins_a": 1, "mean_a": 66747, "mean_b": 81078, "minimum_a": 26856}
+  ],
+  "warning": "Local simulator results only. They are not official leaderboard scores, and the seats are alternated rather than paired on identical seeds."
+}

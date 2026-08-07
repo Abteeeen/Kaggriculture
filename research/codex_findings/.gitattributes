@@ -1,0 +1,5 @@
+agents/v22_price_impact.py -text
+agents/structured_economic_policy.py -text
+*.md text eol=lf
+*.json text eol=lf
+tools/*.py text eol=lf
