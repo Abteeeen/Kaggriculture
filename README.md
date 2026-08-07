@@ -11,6 +11,8 @@ coins in the bank at the end wins. Head-to-head, live leaderboard.
 **Start here:** [`docs/STRATEGY.md`](docs/STRATEGY.md) — what actually wins, with the
 numbers. [`docs/GAME_RULES.md`](docs/GAME_RULES.md) — the mechanics that matter, read
 out of the engine source rather than the rules page.
+[`strategy/`](strategy/README.md) — opponent dossiers and loss post-mortems built from
+real leaderboard replays.
 
 ## The short version
 
@@ -88,6 +90,11 @@ tools/
   analyze.py         market depth, $/action ranking, tile allocation
   inspect_game.py    daily trace, sales breakdown, action budget
   sweep.py           parameter search over config.py
+  scout.py           build/refresh opponent dossiers from replays
+strategy/            what we have learned from real ladder games
+  INDEX.md           archetype index (auto-generated)
+  LOSSES.md          post-mortem per loss: cause, fix, how to beat them
+  opponents/         one dossier per opponent archetype
 tests/               contract tests + engine-parity tests
 ```
 
