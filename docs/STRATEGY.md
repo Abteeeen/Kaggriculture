@@ -32,8 +32,17 @@ the single most important table in the game:
 | Fertilizer | linear | 0.40 | 93 | 22 | 6 |
 
 Read that table as: **a strawberry is worth $232 or $15 depending entirely on how fast
-you sell it.** Most agents will harvest a big strawberry patch, dump it, and collect
-$5/unit. The counter is boring and enormously profitable — sell two a day.
+you sell it.**
+
+> **Correction — this table understates the premium goods badly.** It models selling
+> into a static pool. It ignores that the town *drains* 18–24 units/day of milk,
+> strawberry and wool once the shops unlock, which resets the curve continuously. The
+> top agents sell **292 strawberries at ~$135 each and 213 milk at ~$172 each** — at or
+> above base — volumes this table says would be at the $1 floor. Trust the replays over
+> the model: run `tools/analyze_replay.py` on a downloaded episode. The qualitative
+> point survives (wheat and egg are the only *unlimited* sinks), but the premium crops
+> support several times more tiles than a static model suggests. Believing this table
+> literally is what kept our farm too small.
 
 Wheat and egg are the exceptions. Their log curve means 3,000 units still fetch ~75% of
 base. They are the only places to put volume.
@@ -168,51 +177,58 @@ before fixing it.
   they crash melon you cannot fix it, but you can watch `market["inventory"]` and route
   volume to whatever they are *not* selling.
 
-## 8. What the measurements said about section 1 — read this before trusting it
+## 8. What the replays said — two of the conclusions above were wrong
 
-Section 1 is the theory. When we actually built the reserve-price policy and measured
-it, **it did not pay**, and the reason is instructive.
+We downloaded episode 90666168 (Wufang Hong $125,873 vs Azelearn $121,262, ranks 1 and
+9) and dissected it with `tools/analyze_replay.py`. Both agents run an almost identical
+build, which is strong evidence it is the solved meta:
 
-Our agent beats `starter` 20/20 (mean $45.4k vs $3.5k). But against
-`baselines/dumper.py` — same farming code, no selling discipline at all, just dump
-everything every turn — it **loses 14 of 20 games** ($38.2k vs $40.2k mean).
+```
+day 0    MELON 12, WHEAT 7, COW 2, SHEEP 2          (25 tiles, bank down to $22)
+day 7    buy NE                                      (50 tiles)
+day 9    STRAWBERRY 19, COW 5
+day 11   buy SW                                      (75 tiles)
+day 12   STRAWBERRY 42, COW 8, SHEEP 6               <- final shape
+day 21+  strawberries expire; convert those tiles to WHEAT
+```
 
-The reserve price never binds. It only starts refusing sales above ~118 melons or ~40
-milk; our agent produces about 50 melons and 25 milk in a season. So the discipline
-buys nothing, while holding stock costs *cash velocity* — money tied up in unsold
-produce is money not compounding into the next melon seed. Hoarding wheat as feed cost
-~$6k of mean score on its own; dropping the wheat reserve to zero raised our mean from
-$32.4k to $38.2k and the floor from $15.5k to $29.1k.
+Season sales: strawberry 292 (~$39k), milk 213 (~$36k), wool 149 (~$33k), melon 144
+(~$19k), wheat 273 (~$12k), fertilizer 210 (~$12k). ~260 hires, peaking at 14/day.
+**No geese. Never the fourth quadrant.** 84 `FERTILIZE` actions.
 
-The lesson generalises: **selling discipline only matters once your production is big
-enough to move the price.** Below that, liquidity wins. The reserve logic is correct and
-worth keeping — it will start earning as soon as the production gaps below are closed —
-but it is not a substitute for growing more.
+Two things this overturned:
 
-Beating the dumper is the top open problem, and it is a production problem, not a
-trading one.
+1. **Market saturation was badly mis-modelled.** Section 1's table said milk dies after
+   39 units and strawberry after 32. They sell 213 and 292, at or above base price,
+   because town demand drains the pool faster than a static model assumes. This was the
+   single biggest error: it made us plant 2 strawberry tiles where the meta plants 42.
+2. **Movement is not the bottleneck.** We measured 45% of our actions going to walking
+   and made it the top priority. The leaders spend **43.8% on movement and a further
+   15.7% on PASS** — they are *less* efficient per action than we are and score three
+   times more. Action efficiency is not what separates us; the crop mix and scale are.
+
+Adopting the observed mix took us from 6/20 to **19/20 against the dumper**, mean
+$38k -> $65k, with no routing change at all.
 
 ## 9. Where our agent stands, and what is left
 
-- vs `starter`: **20/20**, mean $45.4k, median $46.1k, min $35.9k
-- vs `baselines/dumper.py`: **6/20**, mean $38.2k vs their $40.2k
+| opponent | win rate | our mean | their mean |
+|----------|---------:|---------:|-----------:|
+| `starter` | 20/20 | $45,397 | $3,500 |
+| `baselines/dumper.py` | **19/20** | **$64,992** | $50,642 |
 
-Both a long way below the ~$97k the allocator says is available. Known gaps, in rough
-order of expected value:
+Top of the leaderboard scores **$121–126k**, so we are at roughly half. Remaining gaps,
+in order of evidence-backed value:
 
-1. **Movement is ~45% of all actions.** Units pick jobs greedily by value/distance and
-   criss-cross the farm. Partitioning the board into per-unit regions with a serpentine
-   sweep is the single biggest available win; the layout should also cluster animals
-   (4 actions per tile, no travel between them) near the shed.
-2. **Expansion is still net-negative.** Games where the agent buys all four quadrants
-   score *worse*, because 7–8 hands cannot service 100 tiles and idle tiles grow weeds.
-   Fix routing first, then loosen `LAND_MAX_EMPTY` / `LAND_MAX_WEEDS`.
-3. **No second melon wave.** Replanting melon on day 11–12 is worth ~$12k and the agent
-   currently does not reliably do it.
-4. **`FERTILIZE` is never used.** It doubles the watering bonus for 3 days and would let
-   melon cap at day 8 instead of 10, enabling a cleaner two-wave cycle. We collect
-   fertilizer and sell it, but never apply it.
-5. **Watering is not fully alternated.** Outside the bonus window a plant only needs
-   water every other day; exploiting that frees ~30% of watering actions.
-6. **No opponent modelling.** Their farm is fully visible in `obs["farms"][1 - player]`.
-   You can see their melon patch and know a crash is coming three days out.
+1. **Hit the meta shape on time.** The leaders reach STRAWBERRY 42 / COW 8 / SHEEP 6 by
+   day 12 and buy land on days 7 and 11. Trace our own game with
+   `tools/inspect_game.py` and diff the day-by-day composition against the replay — any
+   day we are behind that curve is compounding loss.
+2. **Use `FERTILIZE`** — 84 uses per season in the meta build, currently zero for us.
+3. **Late-game conversion.** They replant expired strawberry tiles as wheat from day 21
+   and end with ~35 wheat tiles. We leave weeds.
+4. **Feed logistics at 14 head.** They buy ~265 wheat from the market across the season;
+   our herd cap and feed reserve are tuned for a much smaller flock.
+5. **Opponent modelling.** Their farm is fully visible in `obs["farms"][1 - player]`.
+   Since the meta is this uniform, you can predict an opponent's sell schedule from
+   their tile counts and front-run it.

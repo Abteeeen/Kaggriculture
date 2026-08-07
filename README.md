@@ -33,10 +33,19 @@ Three findings that moved our score most:
 - **Size the herd to your wheat tiles.** An uncapped herd converts the bank into feed;
   capping it raised our *worst* game from $3.7k to $21.9k.
 
-And one that did **not** survive contact: withholding stock for a better price. The
-reserve price only binds above volumes our farm never reaches, so the discipline costs
-cash velocity and buys nothing. Selling discipline starts paying only once you produce
-enough to move the market.
+And two that did **not** survive contact with the leaderboard replays:
+
+- **"Premium markets are shallow, so sell slowly."** Half right. Modelling the market as
+  a static pool says milk dies after 39 units; the leaders sell 213 at *above* base
+  price, because town demand drains the pool faster than that model assumes. We planted
+  2 strawberry tiles where the meta plants 42.
+- **"Movement is the bottleneck."** We spend 45% of actions walking and made it the top
+  priority. The leaders spend 43.8% walking plus 15.7% idling — *less* efficient than us
+  — and score three times more.
+
+Copying the observed meta mix moved us from 6/20 to 19/20 against the dumper with no
+routing change at all. `tools/analyze_replay.py` reproduces the analysis from any
+downloaded episode.
 
 ## Quick start
 
@@ -54,12 +63,11 @@ Current baseline over 20 seeded games with alternating seats:
 
 | opponent | win rate | our mean | their mean |
 |----------|---------:|---------:|-----------:|
-| `starter` | **20/20** | $45,397 | $3,500 |
-| `baselines/dumper.py` | **6/20** | $38,237 | $40,198 |
+| `starter` | 20/20 | $45,397 | $3,500 |
+| `baselines/dumper.py` | **19/20** | **$64,992** | $50,642 |
 
-The dumper — same farming code, zero selling discipline — still beats us, and the
-allocator says ~$97k is on the table. That gap is a *production* problem (~45% of
-actions are spent walking), not a trading one. See §8–9 of `docs/STRATEGY.md`.
+Top of the leaderboard scores **$121–126k**, so we are at roughly half. See §8–9 of
+`docs/STRATEGY.md` for the gap list, derived from dissecting the #1 agent's replay.
 
 ## Layout
 
@@ -75,6 +83,8 @@ farmbot/
   config.py          tunables, overridable via FARMBOT_* env vars
 tools/
   arena.py           head-to-head runner: win rate, CI, score stats
+  analyze_replay.py  dissect a downloaded leaderboard replay (both players)
+  build_submission.py  build + verify submission.tar.gz
   analyze.py         market depth, $/action ranking, tile allocation
   inspect_game.py    daily trace, sales breakdown, action budget
   sweep.py           parameter search over config.py

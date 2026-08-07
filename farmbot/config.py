@@ -26,7 +26,7 @@ def _i(name, default):
 # Heads we are willing to feed beyond what our own wheat tiles produce
 # (~0.8 units/tile/day). Bought wheat climbs from $25 past $50 as our own
 # purchases drain the market, so an over-sized herd converts the bank into feed.
-HERD_SLACK = _i("HERD_SLACK", 6)
+HERD_SLACK = _i("HERD_SLACK", 10)
 # Cash held back per head so the herd never misses a feed; two missed feeds and
 # the animal escapes permanently.
 FEED_RESERVE_BASE = _f("FEED_RESERVE_BASE", 150)

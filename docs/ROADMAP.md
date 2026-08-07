@@ -55,25 +55,40 @@ never produce enough of any premium good to move its market. So withholding stoc
 nothing and costs cash velocity. **Every item below is about producing more, not trading
 better** — the trading edge only switches on once volume is there.
 
-## Week 1 — fix execution, not strategy
+## Mine the replays first — it beat everything else we tried
 
-The strategy is roughly right; the execution wastes about half the action budget. In
-expected-value order:
+Downloading one episode and dissecting it was worth more than every local experiment
+combined. It took us from 6/20 to 19/20 against the dumper in a single change.
 
-1. **Routing (biggest win).** ~45% of all actions are movement. Replace greedy
-   value/distance job picking with a per-unit spatial partition and a serpentine sweep:
-   assign each unit a contiguous block of tiles, walk it once, do every job on a tile
-   before stepping off. Animals need 4 actions per tile with zero travel between them —
-   cluster them near the shed so the daily wheat pickup is short.
-   *Target: movement under 30%.*
-2. **Make expansion pay.** Today, games where the agent buys all four quadrants score
-   *worse* — 7–8 hands cannot service 100 tiles and idle land grows weeds. Once routing
-   is fixed, loosen `LAND_MAX_EMPTY` / `LAND_MAX_WEEDS` and re-sweep. The allocator says
-   50 tiles is worth $82k and 100 tiles $97k, so this is a large chunk of the gap.
-3. **Second melon wave.** Replanting melon on day 11–12 still harvests by day 24 and is
-   worth roughly $12k. The agent does not currently do this reliably.
-4. **Alternate-day watering.** Outside the bonus window a plant only needs water every
-   other day. Frees ~30% of watering actions for free.
+```bash
+kaggle competitions episodes <THEIR_SUBMISSION_ID>     # ids are on the leaderboard page
+kaggle competitions replay <EPISODE_ID> -p ./replays   # ~31 MB each
+python tools/analyze_replay.py replays/episode-<ID>-replay.json
+```
+
+Do this regularly — the meta moves. Note the daily bulk episode datasets are ~21 GB
+each, so pull individual replays instead.
+
+## Week 1 — close the gap to the meta build
+
+We are at ~$65k; the leaders are at $121–126k. The gap is *not* action efficiency (they
+spend more of their budget walking and idling than we do). It is reaching the meta shape
+on schedule and running it cleanly:
+
+1. **Hit the build curve on time.** Trace our game with `tools/inspect_game.py` and diff
+   the day-by-day composition against a replay. The leaders hold STRAWBERRY 42 / COW 8 /
+   SHEEP 6 / MELON 12 / WHEAT 7 from day 12, and buy land on days 7 and 11. Every day we
+   lag that curve compounds.
+2. **Use `FERTILIZE`** — 84 uses per season in the meta build, zero for us.
+3. **Late-game conversion.** They replant expired strawberry tiles as wheat from day 21
+   and finish with ~35 wheat tiles. We finish with weeds.
+4. **Feed logistics at 14 head.** They buy ~265 wheat across the season. Our herd cap and
+   feed reserve were tuned for a much smaller flock — re-sweep `HERD_SLACK`,
+   `FEED_BUFFER_DAYS` and `FEED_PER_HEAD` now that the target herd has doubled.
+
+**Deprioritised:** routing/movement. We spend ~45% of actions walking and had this as the
+top item; the replays show the leaders at 43.8% movement plus 15.7% PASS. It is not what
+separates us. Revisit only after the build curve is matched.
 
 ## Week 2 — sharpen the economics
 

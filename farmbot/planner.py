@@ -1,10 +1,12 @@
 """Strategic layer: what the farm should look like, and what to buy to get there.
 
-The core insight driving the target mix is that every premium market is shallow.
-Selling 2 strawberries a day realises ~$196 each; selling 20 a day realises ~$15
-each. So the winning portfolio is *broad* — saturate each premium market at its
-sustainable rate, then pour every remaining tile into eggs, whose price barely
-moves no matter how much you dump (log curve, above_target 0.20).
+The target mix is copied from leaderboard replays of the top two agents rather
+than derived, because the derivation was wrong. Modelling the market as a static
+pool that we sell into says milk saturates after ~39 units and strawberry after
+~32. The replays show the leaders selling 213 milk and 292 strawberry at or above
+base price. The difference is town demand: shops drain 18-24 units/day of the
+premium goods, so the sustainable sell rate is several times what a static model
+predicts, and the premium crops are worth far more tiles than they appear to be.
 """
 
 import math
@@ -15,46 +17,43 @@ from .constants import (
 from . import config
 from .market import affordable_qty, price_at, wheat_purchase_price
 
-# Target compositions straight out of the two-constraint optimiser in
-# tools/analyze.py, which solves for the mix under both a tile cap and an action
-# budget. Which constraint binds flips as the farm grows, and so does the answer:
+# Target compositions taken from leaderboard replays of the top two agents
+# (Wufang Hong $125,873 and Azelearn $121,262, episode 90666168). Both run an
+# essentially identical build, which is strong evidence it is the solved meta:
 #
-#   25 tiles  -> land is scarce, labour idle. Spend every tile on the highest
-#                value-per-tile assets: melons and a small premium herd.
-#   50 tiles  -> strawberries become affordable in bulk.
-#   100 tiles -> premium markets are saturated, so the remaining tiles go to
-#                geese, whose egg price is the only one that survives volume.
+#   day 0   MELON 12, WHEAT 7, COW 2, SHEEP 2      (25 tiles)
+#   day 7   buy NE                                  (50 tiles)
+#   day 9   STRAWBERRY 19, COW 5
+#   day 11  buy SW                                  (75 tiles)
+#   day 12  STRAWBERRY 42, COW 8, SHEEP 6
+#   day 21+ strawberries expire; convert those tiles to WHEAT
 #
-# The counts are deliberately *not* a smooth scaling of one table — a 25-tile
-# farm that plants a scaled-down version of the 100-tile mix wastes its land.
+# They never buy the fourth quadrant and they never raise a single goose.
+# tools/analyze_replay.py reproduces this from any downloaded replay.
 TARGET_MIX_SMALL = [        # <= 30 tiles
-    ("MELON", 9), ("WHEAT", 8), ("SHEEP", 3), ("COW", 3), ("GOOSE", 2),
+    ("MELON", 12), ("WHEAT", 7), ("COW", 3), ("SHEEP", 3),
 ]
 TARGET_MIX_MID = [          # <= 60 tiles
-    ("MELON", 9), ("SHEEP", 5), ("COW", 4), ("STRAWBERRY", 14),
-    ("WHEAT", 8), ("GOOSE", 3), ("TOMATO", 4), ("CARROT", 3),
+    ("MELON", 12), ("COW", 8), ("SHEEP", 6), ("STRAWBERRY", 19), ("WHEAT", 7),
 ]
-TARGET_MIX_FULL = [         # all four quadrants
-    ("MELON", 10), ("SHEEP", 6), ("COW", 4), ("STRAWBERRY", 22),
-    ("WHEAT", 12), ("GOOSE", 26), ("TOMATO", 13), ("CARROT", 7),
+TARGET_MIX_FULL = [         # 75 tiles (three quadrants); sums to exactly 75
+    ("MELON", 12), ("COW", 8), ("SHEEP", 6), ("STRAWBERRY", 42), ("WHEAT", 7),
 ]
 
-# Order in which limited cash is committed. This is *not* the same as value per
-# tile: with $3000 on day 0 what matters is return per dollar and how fast it
-# comes back. A melon seed costs $80 and returns ~$1400 on day 10; a sheep costs
-# $500, needs a wheat every day from the moment it is placed, and pays out over
-# three weeks. Buying livestock first is how the opening starves — the flock eats
-# the seed money before the first harvest lands.
-ACQUISITION_ORDER = ["MELON", "WHEAT", "SHEEP", "COW", "STRAWBERRY",
-                     "GOOSE", "TOMATO", "CARROT"]
+# Cash goes to melons first (they fund everything), then the premium herd, then
+# strawberries, then wheat. Geese are absent on purpose: eggs are the one market
+# that never crashes, but at $50 base they lose to strawberry, milk and wool on
+# every tile, and neither top agent raises any.
+ACQUISITION_ORDER = ["MELON", "COW", "SHEEP", "STRAWBERRY", "WHEAT",
+                     "TOMATO", "CARROT", "GOOSE"]
 
 ANIMAL_STRUCTURE = {name: ad["structure"] for name, ad in ANIMALS.items()}
 
-# Land: NE $1000, SW $2000, SE $4000. A goose placed with `d` days left returns
-# roughly 2 x (d - 4) eggs, so a quadrant bought late cannot repay its stocking
-# cost — hence the day floors. The buffers keep enough cash to actually fill the
-# new ground with livestock rather than leaving it fallow.
-LAND_MIN_DAYS_LEFT = [11, 9, 7]
+# Land: NE $1000, SW $2000, SE $4000. Both top agents buy exactly two quadrants,
+# on days 7 and 11, and stop there — 75 tiles is what ~14 hands can actually
+# service, and the fourth quadrant costs $4000 to grow weeds on.
+MAX_LAND_PURCHASES = 2
+LAND_MIN_DAYS_LEFT = [16, 12]
 LAND_STOCK_BUFFER = [400, 900, 1500]
 
 
@@ -108,6 +107,20 @@ def desired_mix(n_unlocked, day):
             spare -= room
             if spare <= 0:
                 break
+
+    # Rounding each entry independently can overshoot the land we own. Trim from
+    # the least valuable end so the deficit we hand to the tile allocator is
+    # always satisfiable — otherwise it plans tiles that do not exist and the
+    # purchase logic buys seed for them.
+    over = sum(mix.values()) - n_unlocked
+    if over > 0:
+        for name in reversed(ACQUISITION_ORDER):
+            if over <= 0:
+                break
+            take = min(over, mix.get(name, 0))
+            if take:
+                mix[name] -= take
+                over -= take
     return mix
 
 
@@ -311,7 +324,7 @@ def plan_purchases(obs, farm, private, mix, jobs, board_size=10):
     #    real constraints are having enough season left to farm the new ground
     #    and enough cash left over to stock it.
     n_extra = len([q for q in farm.get("unlocked_quadrants", []) if q != "NW"])
-    if n_extra < len(LAND_PRICES) and locked > 0:
+    if n_extra < MAX_LAND_PURCHASES and locked > 0:
         cost = LAND_PRICES[n_extra]
         min_days_left = LAND_MIN_DAYS_LEFT[n_extra]
         stock_buffer = LAND_STOCK_BUFFER[n_extra]
