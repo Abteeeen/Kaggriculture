@@ -7,4 +7,5 @@ venv/
 replays/
 logs/
 submission.tar.gz
+adaptive-counter-submission.tar.gz
 replay.json
