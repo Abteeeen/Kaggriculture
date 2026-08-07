@@ -7,7 +7,7 @@ python tools/scout.py --dir replays          # archetype dossiers
 python tools/analyze_replay.py replays/episode-<ID>-replay.json   # one game
 ```
 
-## Record across 28 games: 15W – 11L – 2 tie
+## Record across 30 games: 15W – 12L – 3 ties
 
 | archetype | our record | their best |
 |---|---|---:|
@@ -15,22 +15,89 @@ python tools/analyze_replay.py replays/episode-<ID>-replay.json   # one game
 | [`melon-monoculture`](opponents/melon-monoculture.md) | **3W–4L** | $61,747 |
 | [`mixed-generalist`](opponents/mixed-generalist.md) | 6W–1L | $96,856 |
 | [`smallholder`](opponents/smallholder.md) | 4W–0L | $15,690 |
-| [`strawberry-herd-meta`](opponents/strawberry-herd-meta.md) | 1W–1L | $125,873 |
+| [`strawberry-herd-meta`](opponents/strawberry-herd-meta.md) | 1W–2L–3T | $125,873 |
 
-The two "ties" are episodes 90695608 and 90696417 — our own v22 and hybrid
+The first two ties, episodes 90695608 and 90696417, are our own v22 and hybrid
 submissions drawn against each other, both scoring exactly $102,145 and $102,143.
-Not real games.
+The third, episode 90700956, is a public-v22 mirror against Octavi Grau. These are
+useful mirror tests, but they do not measure performance against an independent
+strategy.
 
 ## The finding that matters most
 
-**Every single loss belongs to farmbot (submissions v1 and v2).** The v22-family
-submissions have not lost a real game:
+**Every non-mirror strategic loss belongs to farmbot (submissions v1 and v2).**
+The v22 family now has one $248 mirror loss, caused by a stochastic weed preventing
+one melon tile from producing; its opponent followed the public v22 route exactly.
 
 | agent | record | score range |
 |---|---|---|
 | claude-v1 (farmbot) | 4W–6L | $23,708 – $52,940 |
 | claude-v2 (farmbot, meta mix) | 5W–5L | $46,468 – $72,851 |
-| v22 verbatim + hybrid | **3W–0L** (+2 self-ties) | **$148,500 – $196,556** |
+| v22 verbatim + hybrid | **3W–1L–3T** (loss/ties are mirrors) | **$91,984 – $196,556** |
+
+## Mirror-route forensic audit — episodes 90700170 and 90700956
+
+### Verdict: same public agent, not evidence of cheating
+
+The similarity is real and unusually high, but it has a straightforward source.
+Both opponents reproduce the public **v22 price-impact route** already embedded in
+our own hybrid. That route is a hardcoded 719-decision public artifact (Kaito v21.1
+lineage; route provenance `roma`, submission 55299523, episode 90473746). Anyone
+using that public notebook will make the same moves. Our agent cannot treat reuse of
+the same public route as evidence that an opponent copied us or observed our private
+actions.
+
+The comparison below uses every recorded action, then independently regenerates
+each live decision from `agents/hybrid/v22_route.py` against that player's recorded
+observation. The recorded replay contains an initial placeholder, so player-to-player
+percentages use 720 records while route reconstruction uses the 719 real decisions.
+
+| episode | opponent | result | exact full records | exact unit records | exact market records | opponent vs public v22 |
+|---|---|---:|---:|---:|---:|---:|
+| 90700170 | Chaitanya Sonaje | $91,984–$92,232 (loss) | 700/720 (97.222%) | 701/720 (97.361%) | 719/720 (99.861%) | **719/719 decisions** |
+| 90700956 | Octavi Grau | $122,795–$122,795 (tie) | 717/720 (99.583%) | 717/720 (99.583%) | **720/720 (100%)** | **719/719 decisions** |
+
+Our own trace also reconstructs as public v22: 718/719 decisions in episode
+90700170 and 719/719 in episode 90700956. The sole non-v22 decision in the first
+game is our hybrid's extra endgame `SELL WHEAT 5` at route step 706.
+
+### Episode 90700170 — the exact cause of the $248 loss
+
+This was not an opponent outplaying or adapting to us. Three random weeds made our
+copy enter its built-in weed-repair path at recorded steps 225–230, 273–282, and
+595–597. Chaitanya's copy followed the clean route.
+
+The decisive event is completely visible:
+
+1. At day 24, hour 14, our shed held **0 MELON**; theirs held **6 MELON**. A weed had
+   prevented one of our melon tiles from completing the same route.
+2. On the next turn both agents issued the identical orders `SELL MELON 6` and
+   `SELL WOOL 4`.
+3. Our melon order filled zero units because our shed was empty. Their six units
+   filled for exactly **$248**, moving the money difference from $0 to -$248.
+4. Our hybrid sold five wheat early for $255 near the end, briefly moving us $7
+   ahead. The base route later sold the opponent's same five wheat, restoring the
+   final -$248 difference.
+
+Therefore the loss was decided by one stochastic weed and one missing six-unit
+melon yield. The opponent did not choose a counter-action; all 719 decisions match
+the public route.
+
+### Episode 90700956 — a true mirror tie
+
+Both players reproduced all 719 public-v22 decisions on their own observations.
+All 720 recorded market lists were identical. The only player-to-player difference
+was a three-turn weed-repair transaction at records 233–235 (`DIG`, then the delayed
+`PLANT STRAWBERRY`, then `WATER`). It did not change final production, so both agents
+finished at exactly $122,795.
+
+### Strategic implication
+
+This is a **public-policy collision**, not a security incident. Because our hybrid
+shares v22's production route, mirror games are mostly decided by random weeds and
+minor terminal inventory. The correct response is to develop a coherent alternative
+route or a genuinely state-based controller that beats v22 from step 0. Reporting
+these two players for cheating is not supported by these replays.
 
 So the per-loss analysis below is really an autopsy of farmbot. It is still worth
 having — the archetypes it lost to are the same ones the v22 family will meet, and
@@ -40,7 +107,7 @@ knowing their shape is what lets us counter them deliberately rather than by luc
 
 # Archetype 1 — `livestock-heavy` · 1W–5L · our worst matchup
 
-**This is the archetype that beats us.** Five of our eleven real losses.
+**This is the archetype that beats us.** Five of our eleven non-mirror losses.
 
 ## What they do
 
@@ -139,7 +206,7 @@ against a livestock or melon opponent.
 
 ---
 
-# Archetype 4 — `strawberry-herd-meta` · 1W–1L
+# Archetype 4 — `strawberry-herd-meta` · 1W–2L–3T
 
 The top-ladder build (STRAWBERRY 42, COW 8, SHEEP 6, MELON 12, WHEAT 7 on 75
 tiles, $121–126k). Per the competition research the strongest public member of
