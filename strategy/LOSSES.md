@@ -136,3 +136,38 @@ answer.
 - **Julieta Rubis (smallholder)** · $28,854 vs $7,445 · v1 — never expanded, low ceiling.
 - **Harshini Reddy (mixed-generalist)** · $64,961 vs $49,328 · v2 — the new build
   comfortably clears a mid-ladder generalist.
+
+---
+
+## Benchmark against the Codex-extracted agents — farmbot is outclassed
+
+Run after `research/codex_findings/` landed. 10 seeded games each, alternating seats,
+`kaggle-environments` as installed in this workspace:
+
+| opponent | our win rate | our mean | their mean |
+|---|---|---:|---:|
+| `agents/v22_price_impact.py` | **0/10** | $43,674 | **$176,153** |
+| `agents/structured_economic_policy.py` | **0/10** | $48,301 | **$149,882** |
+
+This settles the question of what to build on. **farmbot is not the right base.** Both
+extracted agents score three to four times more and beat it in every single game.
+
+It also invalidates our modelled ceiling. `tools/analyze.py` computes an optimum of
+~$97k; v22 averages $176k and never drops below $147k. The model is not slightly
+conservative, it is structurally wrong — the same static-market error documented above,
+compounded. **Do not use `tools/analyze.py` numbers to justify a design decision.**
+Benchmark against these two agents instead.
+
+Note our own score *falls* against them ($44-48k here versus $65k against the dumper).
+They are not merely out-earning us, they are taking market depth we were relying on.
+
+### What this changes
+
+1. **Base the next agent on v22 or the structured policy**, not on farmbot.
+2. farmbot keeps its value as *tooling*: the arena, `scout.py`, the replay analysis, the
+   engine-parity tests and the verified submission builder are all base-agnostic.
+3. The strategy notes in this folder still hold — they came from replays, not from the
+   broken model.
+4. Re-run this benchmark after any engine change (see
+   `research/codex_findings/ENGINE_CHANGE.md`); v22 is frozen against an older market
+   schema and is explicitly brittle.
