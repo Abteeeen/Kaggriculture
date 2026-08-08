@@ -220,3 +220,73 @@ Ranked by evidence:
    `opponents/strawberry-herd-meta.md`; the first day the curves separate is the bug.
 4. **Take the lane each archetype concedes** — strawberry against livestock-heavy,
    livestock against melon-monoculture.
+
+---
+
+# Why the adaptive counter underperforms live (1393.9 vs hybrid's 1903.3)
+
+It wins **19/20 in our arena** against the v22 family, yet sits ~500 rating points
+below the hybrid after 63 ladder games — far too many for that to be noise.
+
+## Ladder record (18-game sample): 11W–7L
+
+The losses are not strong opponents. **Our own score collapses:**
+
+| opponent | us | them |
+|---|---:|---:|
+| AravindLochan | **$23,601** | $66,974 |
+| Md. Hamid Hosen | **$34,841** | $78,423 |
+| Wayne Chou | **$37,819** | $91,608 |
+| Fususu | **$44,926** | $108,665 |
+
+Its wins score $95k–130k. So the agent has a **catastrophic floor**, not a weak
+ceiling — exactly the profile that a Bradley-Terry ladder punishes hardest.
+
+## Cause: it takes the 100-tile basin and cannot service it
+
+Day-by-day composition from two losing games (nearly identical, so this is
+systematic, not seed luck):
+
+```
+day  9   MELON 18, STRAWBERRY 18, COW 8, SHEEP 2      3 empty   <- healthy
+day 12   STRAWBERRY 23, MELON 15, COW 8              24 empty
+day 15   STRAWBERRY 23, MELON 12, COW 8              29 empty
+day 18   STRAWBERRY 23, COW 8                        38 empty
+day 24   COW 8, WHEAT 7, STRAWBERRY 5     31 empty + 20 WEEDS   <- 51 dead tiles
+day 27   COW 8, WHEAT 4                   33 empty + 24 WEEDS   <- 57 dead tiles
+```
+
+It runs **12 hands over 100 tiles**. v22 runs **14 hands over 75** and holds every
+tile working from day 12 to 21. The extra quadrant is not free: idle tiles grow
+weeds, and each weed then costs an action to clear, so over-expansion actively
+consumes the labour that was already short.
+
+This is the same "farm does not fill" failure documented above for farmbot. The
+adaptive counter inherited it by choosing the larger basin — the one thing about
+its design that was *supposed* to be an upgrade.
+
+## Why our arena missed it
+
+We only ever tested it against the v22 family, which it beats. Its floor never
+showed because those opponents never punished it. **A local win rate against one
+opponent family is not evidence of ladder strength** — the ladder has archetypes
+our arena does not contain.
+
+## The fix, in priority order
+
+1. **Drop to the 75-tile basin.** Stop at two land purchases. This is one
+   constant and it addresses the entire observed failure.
+2. **If keeping 100 tiles, hire for them** — 100 tiles needs ~18–19 hands, not 12.
+   Cost is fib-shaped, so verify it pays before assuming it does.
+3. **Gate the fourth quadrant on capacity**: only buy it when empty tiles are near
+   zero and weeds are near zero, i.e. only when the farm we already own is fully
+   worked.
+4. **Add a floor-guard to the arena.** Report minimum score, and treat any agent
+   whose worst game is under half its median as unshippable regardless of win rate.
+
+## Standing lesson
+
+**Optimise the floor, not the mean.** Coin margin does not affect rating — only
+win/loss does — so an agent that scores $130k half the time and $25k the other
+half loses to a steady $110k agent. The hybrid wins because it is boring and
+never collapses.
