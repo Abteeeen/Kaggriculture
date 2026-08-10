@@ -290,3 +290,68 @@ our arena does not contain.
 win/loss does — so an agent that scores $130k half the time and $25k the other
 half loses to a steady $110k agent. The hybrid wins because it is boring and
 never collapses.
+
+---
+
+# Route harvesting: the technique does not work naively
+
+We built `tools/harvest_route.py` to reproduce the method behind the public v22
+artifact — scan replays, lift a strong season's 719 turns, compress, embed, add a
+reactive shell. It works mechanically. The resulting agent does not.
+
+**Harvest:** episode 90713117 seat 0, one of our own agents scoring **$173,501**
+against a strong opponent ($151,670). Extraction verified faithful against the
+source replay, 114,407 bytes of JSON down to 10,488 encoded.
+
+**Result:**
+
+| opponent | harvested route | reference |
+|---|---:|---:|
+| `starter` | $72,395 | v22 scores $204,785 |
+| public v22 | **$49,155 (0/10)** | v22 $176,739 |
+
+The route reproduces **28% of the score it was recorded achieving.**
+
+## Why, and it is not the shell
+
+We flag-gated every shell component and turned them off one at a time:
+
+```
+weeds=1 guard=1 reorder=1  ->  $71,791
+weeds=0 guard=1 reorder=1  ->  $72,501
+weeds=0 guard=0 reorder=1  ->  $72,501
+weeds=0 guard=0 reorder=0  ->  $72,395   <- raw route, no corrections
+```
+
+The raw recording is the problem. **A season is not portable.** It was played
+under one seed and against one opponent, and both leak into every later turn:
+
+- **Weed RNG is per-seed.** Different weeds mean different tile states, so a
+  recorded `WATER` lands on a weed and no-ops.
+- **Market fills are state-dependent.** `SELL WOOL 40` only fills what is in the
+  shed. One different fill changes cash, the next `BUY_ANIMAL` fails, and the
+  farm never gets built. The divergence compounds across 719 turns.
+- **The shared order book was shaped by that specific opponent.** Prices along the
+  recorded path assumed someone else selling on their schedule.
+
+## Why v22 works anyway
+
+Its source notebook is named `44-46-strict-future-top-30-v22-price-impact` —
+**44 wins out of 46 on strict-future episodes.** That is not a copied season; it
+is a season that was *validated and refit* against dozens of held-out games until
+it transferred. The copying is the last 5% of the work, not the technique.
+
+## What this costs to do properly
+
+Harvesting is cheap. Making a harvested route transfer requires:
+
+1. Harvest many candidate seasons, not one.
+2. Score each across 30+ seeds and several opponent archetypes.
+3. Keep only routes whose *minimum* holds up — the same floor rule that killed
+   the adaptive counter.
+4. Repair divergence at runtime: detect when the farm no longer matches what the
+   route assumes, and fall back to a reactive policy instead of replaying blindly.
+
+Step 4 is the real work, and it is most of a full agent. `tools/harvest_route.py`
+handles steps 1–2 of the pipeline and is kept for that; the naive agent is kept
+as a recorded negative result and **must not be submitted**.
