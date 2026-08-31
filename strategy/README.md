@@ -41,6 +41,11 @@ Then hand-write two things:
 1. The **counter-strategy** in the archetype dossier (below the marker).
 2. A **post-mortem** in `LOSSES.md` for any loss — cause, fix, and how to beat them.
 
+## Focused studies
+
+- [`number_1_ideas/`](number_1_ideas/) — forensic study of Wufang Hong's stable
+  number-1 route in episode 90787255, why Ueddy beat it, and ranked counter ideas.
+
 ## A measurement warning
 
 `SELL` orders in a replay are *requests*, not fills. The engine only sells what is
